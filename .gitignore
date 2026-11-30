@@ -1,0 +1,30 @@
+# Node.js / TypeScript
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# Local Storage & Uploads
+local_storage/
+
+# Logs & OS
+logs/
+*.log
+.DS_Store
+Thumbs.db
