@@ -11,6 +11,8 @@ import { logger } from './config/logger.js';
 import { prisma } from './config/prisma.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { requestId } from './middleware/requestId.js';
+import { authRoutes } from './modules/auth/auth.routes.js';
+import { tenantRoutes } from './modules/tenants/tenants.routes.js';
 import { AppError } from './shared/errors/AppError.js';
 
 function requestLogger(
@@ -73,6 +75,9 @@ export function createApp(): Express {
       });
     }
   });
+
+  app.use('/api/v1/auth', authRoutes);
+  app.use('/api/v1/tenants', tenantRoutes);
 
   app.use((req: Request, _res: Response, next: NextFunction) => {
     next(AppError.notFound(`Route ${req.method} ${req.originalUrl} not found`));
