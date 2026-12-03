@@ -1,27 +1,84 @@
-import express, { type Express, type Request, type Response } from 'express';
 import cors from 'cors';
+import express, {
+  type Express,
+  type NextFunction,
+  type Request,
+  type Response,
+} from 'express';
 import helmet from 'helmet';
+import { env } from './config/env.js';
+import { logger } from './config/logger.js';
+import { prisma } from './config/prisma.js';
+import { errorHandler } from './middleware/errorHandler.js';
+import { requestId } from './middleware/requestId.js';
+import { AppError } from './shared/errors/AppError.js';
+
+function requestLogger(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): void {
+  const startTime = process.hrtime.bigint();
+
+  res.on('finish', () => {
+    const durationMs =
+      Number(process.hrtime.bigint() - startTime) / 1_000_000;
+    logger.info(
+      {
+        requestId: req.requestId,
+        method: req.method,
+        path: req.originalUrl,
+        statusCode: res.statusCode,
+        durationMs: Number(durationMs.toFixed(2)),
+      },
+      'HTTP request completed'
+    );
+  });
+
+  next();
+}
 
 /**
  * Express application factory.
- * Configures core middleware, mounts health check and feature routes,
- * and registers centralized error handling without binding to a port.
+ * Configures security, CORS, JSON parsing, correlation IDs, request logging,
+ * health check, 404 handling, and centralized error handling.
  */
 export function createApp(): Express {
   const app = express();
 
   app.use(helmet());
-  app.use(cors());
-  app.use(express.json());
+  app.use(cors({ origin: env.CORS_ORIGIN }));
+  app.use(express.json({ limit: '1mb' }));
+  app.use(requestId);
+  app.use(requestLogger);
 
-  app.get('/health', (_req: Request, res: Response) => {
-    res.status(200).json({
-      status: 'ok',
-      service: 'gateway-node',
-    });
+  app.get('/health', async (req: Request, res: Response) => {
+    const uptime = process.uptime();
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      res.status(200).json({
+        status: 'ok',
+        database: 'connected',
+        uptime,
+      });
+    } catch (err: unknown) {
+      logger.error(
+        { err, requestId: req.requestId },
+        'Health check database probe failed'
+      );
+      res.status(503).json({
+        status: 'error',
+        database: 'disconnected',
+        uptime,
+      });
+    }
   });
 
-  // Feature module routes and centralized errorHandler will be mounted here.
+  app.use((req: Request, _res: Response, next: NextFunction) => {
+    next(AppError.notFound(`Route ${req.method} ${req.originalUrl} not found`));
+  });
+
+  app.use(errorHandler);
 
   return app;
 }

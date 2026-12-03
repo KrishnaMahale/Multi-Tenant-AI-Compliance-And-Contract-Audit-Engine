@@ -1,5 +1,5 @@
-// Prisma schema placeholder for Multi-Tenant AI Compliance & Contract Audit Engine.
-// Define tenant, user, policy, contract, and audit models here.
+// Prisma schema for Multi-Tenant AI Compliance & Contract Audit Engine.
+// Enforces tenantId foreign keys with onDelete: Cascade and tenant-leading composite indexes.
 
 generator client {
   provider = "prisma-client-js"
@@ -8,4 +8,168 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  AUDITOR
+  VIEWER
+}
+
+enum DocumentStatus {
+  PENDING_UPLOAD
+  UPLOADED
+  PROCESSING
+  INDEXED
+  FAILED
+}
+
+enum AuditStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum FindingStatus {
+  PASS
+  FLAGGED
+  MISSING
+}
+
+enum FindingSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+model Tenant {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String   @unique
+  planTier  String   @default("FREE") @map("plan_tier")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  users           User[]
+  policyDocuments PolicyDocument[]
+  contracts       Contract[]
+  auditJobs       AuditJob[]
+  auditFindings   AuditFinding[]
+
+  @@map("tenants")
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  email        String
+  passwordHash String   @map("password_hash")
+  fullName     String   @map("full_name")
+  role         UserRole @default(AUDITOR)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  policyDocuments PolicyDocument[]
+  contracts       Contract[]
+  auditJobs       AuditJob[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId])
+  @@map("users")
+}
+
+model PolicyDocument {
+  id            String         @id @default(uuid()) @db.Uuid
+  tenantId      String         @map("tenant_id") @db.Uuid
+  uploadedById  String         @map("uploaded_by_id") @db.Uuid
+  title         String
+  fileName      String         @map("file_name")
+  storageKey    String         @unique @map("storage_key")
+  mimeType      String         @map("mime_type")
+  fileSizeBytes Int            @map("file_size_bytes")
+  status        DocumentStatus @default(PENDING_UPLOAD)
+  chunkCount    Int            @default(0) @map("chunk_count")
+  errorMessage  String?        @map("error_message")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  uploadedBy User   @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, status])
+  @@map("policy_documents")
+}
+
+model Contract {
+  id               String         @id @default(uuid()) @db.Uuid
+  tenantId         String         @map("tenant_id") @db.Uuid
+  uploadedById     String         @map("uploaded_by_id") @db.Uuid
+  title            String
+  counterpartyName String?        @map("counterparty_name")
+  fileName         String         @map("file_name")
+  storageKey       String         @unique @map("storage_key")
+  mimeType         String         @map("mime_type")
+  fileSizeBytes    Int            @map("file_size_bytes")
+  status           DocumentStatus @default(PENDING_UPLOAD)
+  errorMessage     String?        @map("error_message")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  uploadedBy User       @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  auditJobs  AuditJob[]
+
+  @@index([tenantId, createdAt])
+  @@map("contracts")
+}
+
+model AuditJob {
+  id               String      @id @default(uuid()) @db.Uuid
+  tenantId         String      @map("tenant_id") @db.Uuid
+  contractId       String      @map("contract_id") @db.Uuid
+  triggeredById    String      @map("triggered_by_id") @db.Uuid
+  status           AuditStatus @default(QUEUED)
+  idempotencyKey   String      @unique @map("idempotency_key")
+  overallRiskScore Float?      @map("overall_risk_score")
+  summary          String?
+  startedAt        DateTime?   @map("started_at")
+  completedAt      DateTime?   @map("completed_at")
+  errorMessage     String?     @map("error_message")
+  createdAt        DateTime    @default(now()) @map("created_at")
+  updatedAt        DateTime    @updatedAt @map("updated_at")
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  contract      Contract       @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  triggeredBy   User           @relation(fields: [triggeredById], references: [id], onDelete: Restrict)
+  auditFindings AuditFinding[]
+
+  @@index([tenantId, contractId])
+  @@index([tenantId, status])
+  @@map("audit_jobs")
+}
+
+model AuditFinding {
+  id                 String          @id @default(uuid()) @db.Uuid
+  tenantId           String          @map("tenant_id") @db.Uuid
+  auditJobId         String          @map("audit_job_id") @db.Uuid
+  clauseCategory     String          @map("clause_category")
+  status             FindingStatus
+  severity           FindingSeverity
+  contractQuote      String          @map("contract_quote") @db.Text
+  policyChunkId      String?         @map("policy_chunk_id")
+  policyQuote        String?         @map("policy_quote") @db.Text
+  reasoning          String          @db.Text
+  recommendation     String?         @db.Text
+  isVerifiedCitation Boolean         @default(false) @map("is_verified_citation")
+  createdAt          DateTime        @default(now()) @map("created_at")
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  auditJob AuditJob @relation(fields: [auditJobId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, auditJobId])
+  @@map("audit_findings")
 }

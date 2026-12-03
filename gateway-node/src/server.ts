@@ -1,28 +1,63 @@
 import http from 'node:http';
 import { createApp } from './app.js';
+import { env } from './config/env.js';
+import { logger } from './config/logger.js';
+import { connectDatabase, disconnectDatabase } from './config/prisma.js';
 
-/**
- * HTTP server bootstrap and graceful shutdown entrypoint.
- * Binds the Express app to the configured PORT and handles SIGINT/SIGTERM.
- */
-const port = Number(process.env.PORT ?? 3000);
-const app = createApp();
-const server = http.createServer(app);
+const SHUTDOWN_TIMEOUT_MS = 10_000;
 
-server.listen(port, () => {
-  console.log(`gateway-node listening on port ${port}`);
-});
+async function bootstrap(): Promise<void> {
+  await connectDatabase();
 
-function shutdown(signal: NodeJS.Signals): void {
-  console.log(`Received ${signal}, shutting down gateway-node gracefully...`);
-  server.close((err) => {
-    if (err) {
-      console.error('Error during server shutdown:', err);
-      process.exit(1);
-    }
-    process.exit(0);
+  const app = createApp();
+  const server = http.createServer(app);
+
+  server.listen(env.PORT, () => {
+    logger.info(
+      { port: env.PORT, env: env.NODE_ENV },
+      'gateway-node server listening'
+    );
   });
+
+  let isShuttingDown = false;
+
+  const shutdown = (signal: NodeJS.Signals): void => {
+    if (isShuttingDown) {
+      return;
+    }
+    isShuttingDown = true;
+
+    logger.info({ signal }, 'Shutdown signal received, closing server...');
+
+    const forceExitTimer = setTimeout(() => {
+      logger.error('Graceful shutdown timed out, forcing exit');
+      process.exit(1);
+    }, SHUTDOWN_TIMEOUT_MS);
+    forceExitTimer.unref();
+
+    server.close(async (closeErr) => {
+      if (closeErr) {
+        logger.error({ err: closeErr }, 'Error closing HTTP server');
+      }
+
+      try {
+        await disconnectDatabase();
+        clearTimeout(forceExitTimer);
+        logger.info('Graceful shutdown complete');
+        process.exit(closeErr ? 1 : 0);
+      } catch (dbErr: unknown) {
+        logger.error({ err: dbErr }, 'Error disconnecting database');
+        clearTimeout(forceExitTimer);
+        process.exit(1);
+      }
+    });
+  };
+
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
 }
 
-process.on('SIGINT', () => shutdown('SIGINT'));
-process.on('SIGTERM', () => shutdown('SIGTERM'));
+bootstrap().catch((err: unknown) => {
+  logger.fatal({ err }, 'Failed to start gateway-node');
+  process.exit(1);
+});
