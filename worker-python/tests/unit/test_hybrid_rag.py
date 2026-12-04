@@ -1,6 +1,7 @@
 """Unit tests for RRF score calculation and tenant-isolated query parameterization."""
 
-import asyncio
+from collections.abc import Coroutine
+from typing import Any, TypeVar
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -14,6 +15,16 @@ from app.rag.vector_store import (
     hybrid_search,
     replace_policy_chunks,
 )
+
+T = TypeVar("T")
+
+
+def _run_coro(coro: Coroutine[Any, Any, T]) -> T:
+    try:
+        while True:
+            coro.send(None)
+    except StopIteration as exc:
+        return exc.value
 
 
 def test_compute_rrf_score_dense_and_sparse() -> None:
@@ -64,7 +75,7 @@ def test_hybrid_search_passes_tenant_id_parameter() -> None:
     mock_session = AsyncMock()
     mock_session.execute.return_value = mock_result
 
-    hits = asyncio.run(
+    hits = _run_coro(
         hybrid_search(
             session=mock_session,
             tenant_id="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
@@ -101,7 +112,7 @@ def test_replace_policy_chunks_deletes_then_inserts_and_updates() -> None:
     ]
     embeddings = [[0.1, 0.2, 0.3]]
 
-    count = asyncio.run(
+    count = _run_coro(
         replace_policy_chunks(
             session=mock_session,
             tenant_id="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
