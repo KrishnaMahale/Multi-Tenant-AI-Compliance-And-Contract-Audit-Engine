@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.api.audits import router as audits_router
 from app.api.health import router as health_router
 from app.api.policies import router as policies_router
 from app.core.database import init_vector_schema
@@ -26,6 +27,7 @@ def create_app() -> FastAPI:
     )
     app.include_router(health_router)
     app.include_router(policies_router)
+    app.include_router(audits_router)
     return app
 
 

@@ -1,16 +1,22 @@
 """Lazy-loaded HuggingFace sentence-transformer embeddings wrapper."""
 
+from __future__ import annotations
+
 import asyncio
 from functools import lru_cache
-
-from langchain_huggingface import HuggingFaceEmbeddings
+from typing import TYPE_CHECKING
 
 from app.core.config import settings
+
+if TYPE_CHECKING:
+    from langchain_huggingface import HuggingFaceEmbeddings
 
 
 @lru_cache(maxsize=1)
 def get_embedding_model() -> HuggingFaceEmbeddings:
     """Lazily instantiate and cache the singleton HuggingFaceEmbeddings model."""
+    from langchain_huggingface import HuggingFaceEmbeddings
+
     return HuggingFaceEmbeddings(
         model_name=settings.EMBEDDING_MODEL_NAME,
         encode_kwargs={"normalize_embeddings": True},

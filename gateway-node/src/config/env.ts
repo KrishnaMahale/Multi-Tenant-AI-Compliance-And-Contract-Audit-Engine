@@ -16,6 +16,10 @@ const envSchema = z.object({
   AWS_SECRET_ACCESS_KEY: z.string().optional(),
   S3_BUCKET_NAME: z.string().min(1).default('clauseguard-documents'),
   UPLOAD_URL_TTL_SECONDS: z.coerce.number().int().positive().default(900),
+  WORKER_URL: z.string().url().default('http://localhost:8000'),
+  INTERNAL_SERVICE_SECRET: z
+    .string()
+    .min(32, 'INTERNAL_SERVICE_SECRET must be at least 32 characters'),
 });
 
 export type Env = z.infer<typeof envSchema>;

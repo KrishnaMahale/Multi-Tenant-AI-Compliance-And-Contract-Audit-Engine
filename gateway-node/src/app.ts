@@ -11,6 +11,7 @@ import { logger } from './config/logger.js';
 import { prisma } from './config/prisma.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { requestId } from './middleware/requestId.js';
+import { auditRoutes } from './modules/audits/audits.routes.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { contractRoutes } from './modules/contracts/contracts.routes.js';
 import { policyRoutes } from './modules/policies/policies.routes.js';
@@ -86,6 +87,7 @@ export function createApp(): Express {
   }
   app.use('/api/v1/policies', policyRoutes);
   app.use('/api/v1/contracts', contractRoutes);
+  app.use('/api/v1/audits', auditRoutes);
 
   app.use((req: Request, _res: Response, next: NextFunction) => {
     next(AppError.notFound(`Route ${req.method} ${req.originalUrl} not found`));

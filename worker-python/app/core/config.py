@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     S3_BUCKET_NAME: str = "clauseguard-documents"
     EMBEDDING_MODEL_NAME: str = "BAAI/bge-small-en-v1.5"
     EMBEDDING_DIM: int = 384
+    LLM_PROVIDER: Literal["google", "openai"] = "google"
+    GOOGLE_API_KEY: str | None = None
+    OPENAI_API_KEY: str | None = None
+    LLM_MODEL: str = "gemini-2.5-flash"
+    LLM_TEMPERATURE: float = 0.0
     LOG_LEVEL: str = "INFO"
 
     @field_validator("DATABASE_URL", mode="before")
