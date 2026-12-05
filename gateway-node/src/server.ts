@@ -3,6 +3,7 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { connectDatabase, disconnectDatabase } from './config/prisma.js';
+import { disconnectRedis } from './config/redis.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -41,12 +42,12 @@ async function bootstrap(): Promise<void> {
       }
 
       try {
-        await disconnectDatabase();
+        await Promise.all([disconnectDatabase(), disconnectRedis()]);
         clearTimeout(forceExitTimer);
         logger.info('Graceful shutdown complete');
         process.exit(closeErr ? 1 : 0);
-      } catch (dbErr: unknown) {
-        logger.error({ err: dbErr }, 'Error disconnecting database');
+      } catch (cleanupErr: unknown) {
+        logger.error({ err: cleanupErr }, 'Error during shutdown cleanup');
         clearTimeout(forceExitTimer);
         process.exit(1);
       }

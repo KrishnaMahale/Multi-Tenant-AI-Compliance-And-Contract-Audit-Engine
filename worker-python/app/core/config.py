@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     S3_BUCKET_NAME: str = "clauseguard-documents"
     EMBEDDING_MODEL_NAME: str = "BAAI/bge-small-en-v1.5"
     EMBEDDING_DIM: int = 384
+    REDIS_URL: str = "redis://localhost:6379"
+    QUEUE_DRIVER: Literal["redis", "sqs"] = "redis"
+    SQS_QUEUE_URL: str | None = None
     LLM_PROVIDER: Literal["google", "openai"] = "google"
     GOOGLE_API_KEY: str | None = None
     OPENAI_API_KEY: str | None = None

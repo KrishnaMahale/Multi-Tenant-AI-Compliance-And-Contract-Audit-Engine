@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import type { PolicyDocument } from '@prisma/client';
 import { prisma } from '../../config/prisma.js';
+import { jobQueue } from '../../shared/adapters/queue.factory.js';
 import { storageProvider } from '../../shared/adapters/storage.factory.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import type { PresignedUploadResult } from '../../shared/interfaces/storage.port.js';
@@ -105,10 +106,20 @@ export async function confirmUpload(
     throw AppError.badRequest('File not found in storage');
   }
 
-  return prisma.policyDocument.update({
+  const updatedPolicy = await prisma.policyDocument.update({
     where: { id: policy.id },
     data: { status: 'UPLOADED' },
   });
+
+  await jobQueue.enqueue({
+    type: 'POLICY_INGEST',
+    tenantId,
+    policyDocumentId: updatedPolicy.id,
+    storageKey: updatedPolicy.storageKey,
+    enqueuedAt: new Date().toISOString(),
+  });
+
+  return updatedPolicy;
 }
 
 /**

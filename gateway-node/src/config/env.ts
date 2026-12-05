@@ -20,6 +20,10 @@ const envSchema = z.object({
   INTERNAL_SERVICE_SECRET: z
     .string()
     .min(32, 'INTERNAL_SERVICE_SECRET must be at least 32 characters'),
+  REDIS_URL: z.string().min(1).default('redis://localhost:6379'),
+  QUEUE_DRIVER: z.enum(['redis', 'sqs']).default('redis'),
+  SQS_QUEUE_URL: z.string().optional(),
+  AUDIT_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
 });
 
 export type Env = z.infer<typeof envSchema>;

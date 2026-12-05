@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.chains.audit_chain import ContractAuditOrchestrator
 from app.core.database import get_db_session
+from app.core.events import AuditProgressPublisher
 from app.core.security import verify_internal_service_key
 from app.schemas.audit_contract import RunAuditRequest, RunAuditResponse
 
@@ -48,8 +49,12 @@ async def run_audit(
     )
     await session.commit()
 
+    publisher = AuditProgressPublisher()
     try:
-        orchestrator = ContractAuditOrchestrator(session=session)
+        orchestrator = ContractAuditOrchestrator(
+            session=session,
+            publisher=publisher,
+        )
         return await orchestrator.run(payload)
     except Exception as exc:
         await session.rollback()
@@ -79,6 +84,14 @@ async def run_audit(
         )
         await session.commit()
 
+        await publisher.publish(
+            tenant_id=tenant_id_str,
+            audit_job_id=audit_job_id_str,
+            stage="FAILED",
+            progress_pct=0,
+            message=f"Audit failed: {error_text}",
+        )
+
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail={
@@ -87,3 +100,5 @@ async def run_audit(
                 "error": error_text,
             },
         ) from exc
+    finally:
+        await publisher.close()

@@ -1,8 +1,7 @@
 import crypto from 'node:crypto';
 import type { AuditFinding, AuditJob } from '@prisma/client';
-import { env } from '../../config/env.js';
-import { logger } from '../../config/logger.js';
 import { prisma } from '../../config/prisma.js';
+import { jobQueue } from '../../shared/adapters/queue.factory.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import type { ListAuditsQuery } from './audits.schema.js';
 
@@ -31,56 +30,9 @@ export interface AuditDetailResult extends AuditJob {
   auditFindings: Array<AuditFinding>;
 }
 
-function triggerWorkerAudit(params: {
-  tenantId: string;
-  auditJobId: string;
-  contractId: string;
-  storageKey: string;
-}): void {
-  const url = `${env.WORKER_URL.replace(/\/+$/, '')}/internal/v1/audits/run`;
-
-  void fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Internal-Service-Key': env.INTERNAL_SERVICE_SECRET,
-    },
-    body: JSON.stringify({
-      tenant_id: params.tenantId,
-      audit_job_id: params.auditJobId,
-      contract_id: params.contractId,
-      storage_key: params.storageKey,
-    }),
-  })
-    .then(async (response) => {
-      if (!response.ok) {
-        const bodyText = await response.text().catch(() => '');
-        logger.error(
-          {
-            status: response.status,
-            auditJobId: params.auditJobId,
-            tenantId: params.tenantId,
-            body: bodyText.slice(0, 500),
-          },
-          'Worker audit endpoint returned non-OK status'
-        );
-      }
-    })
-    .catch((err: unknown) => {
-      logger.error(
-        {
-          err,
-          auditJobId: params.auditJobId,
-          tenantId: params.tenantId,
-        },
-        'Failed to dispatch audit job to worker-python'
-      );
-    });
-}
-
 /**
  * Idempotently creates or re-queues an AuditJob for a confirmed contract and
- * dispatches execution to worker-python.
+ * enqueues a CONTRACT_AUDIT job onto the configured QueueProvider.
  */
 export async function createAudit(
   tenantId: string,
@@ -154,11 +106,13 @@ export async function createAudit(
         },
       });
 
-  triggerWorkerAudit({
+  await jobQueue.enqueue({
+    type: 'CONTRACT_AUDIT',
     tenantId,
     auditJobId: auditJob.id,
     contractId: contract.id,
     storageKey: contract.storageKey,
+    enqueuedAt: new Date().toISOString(),
   });
 
   return { auditJob, created: true };

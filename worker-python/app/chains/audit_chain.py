@@ -11,6 +11,7 @@ from sqlalchemy import text
 
 from app.chains.citation_guard import verify_and_enrich_findings
 from app.chains.llm_factory import get_structured_audit_llm
+from app.core.events import AuditProgressPublisher
 from app.ingestion.chunker import ParsedChunk, chunk_document_async
 from app.ingestion.parser import parse_document_async
 from app.ingestion.storage_loader import fetch_document_to_tempfile
@@ -82,8 +83,13 @@ def format_policy_context(chunks: list[RetrievedPolicyChunk]) -> str:
 class ContractAuditOrchestrator:
     """Coordinates contract parsing, parallel policy retrieval, LCEL audit, and persistence."""
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(
+        self,
+        session: AsyncSession,
+        publisher: AuditProgressPublisher | None = None,
+    ) -> None:
         self._session = session
+        self._publisher = publisher or AuditProgressPublisher()
 
     async def _retrieve_domain_policies(
         self, tenant_id: str
@@ -137,11 +143,27 @@ class ContractAuditOrchestrator:
         tenant_id_str = str(request.tenant_id)
         audit_job_id_str = str(request.audit_job_id)
 
+        await self._publisher.publish(
+            tenant_id=tenant_id_str,
+            audit_job_id=audit_job_id_str,
+            stage="PARSING_CONTRACT",
+            progress_pct=20,
+            message="Parsing vendor contract layout and clauses",
+        )
+
         async with fetch_document_to_tempfile(request.storage_key) as temp_path:
             doc = await parse_document_async(temp_path)
             contract_chunks = await chunk_document_async(doc)
 
         contract_text = format_contract_sections(contract_chunks)
+
+        await self._publisher.publish(
+            tenant_id=tenant_id_str,
+            audit_job_id=audit_job_id_str,
+            stage="RETRIEVING_POLICIES",
+            progress_pct=45,
+            message="Retrieving relevant tenant compliance policies",
+        )
         domain_policies = await self._retrieve_domain_policies(tenant_id_str)
 
         parallel_chain = RunnableParallel(
@@ -174,6 +196,14 @@ class ContractAuditOrchestrator:
             ),
         )
 
+        await self._publisher.publish(
+            tenant_id=tenant_id_str,
+            audit_job_id=audit_job_id_str,
+            stage="AUDITING_CLAUSES",
+            progress_pct=75,
+            message="Evaluating contract clauses across privacy, SLA, and liability domains",
+        )
+
         raw_results: dict[str, DomainAuditResult] = await parallel_chain.ainvoke(
             {
                 "data_privacy_context": format_policy_context(
@@ -192,6 +222,14 @@ class ContractAuditOrchestrator:
             branch_result = raw_results.get(branch_key)
             if branch_result is not None:
                 all_findings.extend(branch_result.findings)
+
+        await self._publisher.publish(
+            tenant_id=tenant_id_str,
+            audit_job_id=audit_job_id_str,
+            stage="VERIFYING_CITATIONS",
+            progress_pct=90,
+            message="Verifying cited policy chunks against database",
+        )
 
         verified_findings = await verify_and_enrich_findings(
             session=self._session,
@@ -297,6 +335,14 @@ class ContractAuditOrchestrator:
             },
         )
         await self._session.commit()
+
+        await self._publisher.publish(
+            tenant_id=tenant_id_str,
+            audit_job_id=audit_job_id_str,
+            stage="COMPLETED",
+            progress_pct=100,
+            message=summary,
+        )
 
         return RunAuditResponse(
             audit_job_id=request.audit_job_id,
