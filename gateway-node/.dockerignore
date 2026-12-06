@@ -1,0 +1,10 @@
+node_modules
+dist
+local_storage
+local_storage_test
+tests
+.env
+.env.*
+*.log
+coverage
+.git

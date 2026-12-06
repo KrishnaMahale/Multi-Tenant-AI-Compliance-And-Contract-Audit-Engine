@@ -1,0 +1,66 @@
+{
+  "mode": "offline",
+  "metrics": {
+    "total_cases": 6,
+    "violation_recall_pct": 100.0,
+    "precision_pct": 100.0,
+    "verified_citation_rate_pct": 100.0,
+    "p95_latency_ms": 12.26
+  },
+  "cases": [
+    {
+      "case_id": "case-1",
+      "clause_category": "DATA_PRIVACY",
+      "expected_status": "FLAGGED",
+      "predicted_status": "FLAGGED",
+      "expected_policy_slug": "privacy-aes256",
+      "is_verified_citation": true,
+      "latency_ms": 1.357
+    },
+    {
+      "case_id": "case-2",
+      "clause_category": "DATA_PRIVACY",
+      "expected_status": "PASS",
+      "predicted_status": "PASS",
+      "expected_policy_slug": "privacy-aes256",
+      "is_verified_citation": true,
+      "latency_ms": 1.42
+    },
+    {
+      "case_id": "case-3",
+      "clause_category": "DATA_PRIVACY",
+      "expected_status": "FLAGGED",
+      "predicted_status": "FLAGGED",
+      "expected_policy_slug": "privacy-breach-24h",
+      "is_verified_citation": true,
+      "latency_ms": 0.936
+    },
+    {
+      "case_id": "case-4",
+      "clause_category": "SLA",
+      "expected_status": "FLAGGED",
+      "predicted_status": "FLAGGED",
+      "expected_policy_slug": "sla-uptime-credits",
+      "is_verified_citation": true,
+      "latency_ms": 0.901
+    },
+    {
+      "case_id": "case-5",
+      "clause_category": "SLA",
+      "expected_status": "PASS",
+      "predicted_status": "PASS",
+      "expected_policy_slug": "sla-uptime-credits",
+      "is_verified_citation": true,
+      "latency_ms": 1.432
+    },
+    {
+      "case_id": "case-6",
+      "clause_category": "LIABILITY",
+      "expected_status": "FLAGGED",
+      "predicted_status": "FLAGGED",
+      "expected_policy_slug": "liability-mutual-cap",
+      "is_verified_citation": true,
+      "latency_ms": 12.26
+    }
+  ]
+}

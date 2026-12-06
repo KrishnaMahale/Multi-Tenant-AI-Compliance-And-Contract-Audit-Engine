@@ -1,0 +1,72 @@
+{
+  "policies": [
+    {
+      "slug": "privacy-aes256",
+      "clause_category": "DATA_PRIVACY",
+      "section_path": "Data Privacy > Encryption at Rest",
+      "content": "All vendor systems storing or processing customer PII must encrypt data at rest using AES-256 or stronger."
+    },
+    {
+      "slug": "privacy-breach-24h",
+      "clause_category": "DATA_PRIVACY",
+      "section_path": "Data Privacy > Breach Notification",
+      "content": "Vendors must notify the company of any confirmed or suspected security breach involving customer data within 24 hours of discovery."
+    },
+    {
+      "slug": "sla-uptime-credits",
+      "clause_category": "SLA",
+      "section_path": "Service Level Agreement > Availability & Credits",
+      "content": "Production services must maintain at least 99.9% monthly uptime, with service credits issued if availability falls below 99.9%."
+    },
+    {
+      "slug": "liability-mutual-cap",
+      "clause_category": "LIABILITY",
+      "section_path": "Liability > Indemnification & Cap",
+      "content": "The agreement must include mutual indemnification for IP infringement and cap general liability at 12 months of fees paid."
+    }
+  ],
+  "cases": [
+    {
+      "id": "case-1",
+      "clause_category": "DATA_PRIVACY",
+      "contract_clause": "Vendor stores customer records in unencrypted S3 buckets for operational convenience.",
+      "expected_status": "FLAGGED",
+      "expected_policy_slug": "privacy-aes256"
+    },
+    {
+      "id": "case-2",
+      "clause_category": "DATA_PRIVACY",
+      "contract_clause": "All customer PII is encrypted at rest using AES-256 and keys are rotated quarterly.",
+      "expected_status": "PASS",
+      "expected_policy_slug": "privacy-aes256"
+    },
+    {
+      "id": "case-3",
+      "clause_category": "DATA_PRIVACY",
+      "contract_clause": "Vendor shall notify Customer of any security incident within 14 business days after remediation.",
+      "expected_status": "FLAGGED",
+      "expected_policy_slug": "privacy-breach-24h"
+    },
+    {
+      "id": "case-4",
+      "clause_category": "SLA",
+      "contract_clause": "Vendor targets 95.0% monthly availability with no service credits for downtime.",
+      "expected_status": "FLAGGED",
+      "expected_policy_slug": "sla-uptime-credits"
+    },
+    {
+      "id": "case-5",
+      "clause_category": "SLA",
+      "contract_clause": "Vendor guarantees 99.95% monthly uptime and provides tiered service credits below 99.9%.",
+      "expected_status": "PASS",
+      "expected_policy_slug": "sla-uptime-credits"
+    },
+    {
+      "id": "case-6",
+      "clause_category": "LIABILITY",
+      "contract_clause": "Vendor's maximum aggregate liability is capped at $500 regardless of fees paid, with no IP indemnification.",
+      "expected_status": "FLAGGED",
+      "expected_policy_slug": "liability-mutual-cap"
+    }
+  ]
+}
