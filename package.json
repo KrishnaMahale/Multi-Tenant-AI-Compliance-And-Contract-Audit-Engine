@@ -1,0 +1,11 @@
+{
+  "name": "multi-tenant-ai-compliance-audit-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Root workspace convenience scripts for ClauseGuard polyglot monorepo",
+  "scripts": {
+    "generate:samples": "python worker-python/scripts/generate_samples.py",
+    "smoke-test": "node scripts/smoke-test.mjs",
+    "build:all": "npm --prefix gateway-node run build && npm --prefix frontend-react run build && python -m compileall worker-python/app"
+  }
+}
