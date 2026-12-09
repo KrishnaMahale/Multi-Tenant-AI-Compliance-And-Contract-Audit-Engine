@@ -7,7 +7,7 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   JWT_EXPIRES_IN: z.string().min(1).default('15m'),
-  CORS_ORIGIN: z.string().min(1).default('http://localhost:3000'),
+  CORS_ORIGIN: z.string().min(1).default('http://localhost:5173'),
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
   LOCAL_STORAGE_DIR: z.string().min(1).default('./local_storage'),
   AWS_REGION: z.string().min(1).default('us-east-1'),

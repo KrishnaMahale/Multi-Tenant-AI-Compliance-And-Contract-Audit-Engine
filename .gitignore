@@ -1,6 +1,8 @@
 # Node.js / TypeScript
 node_modules/
 dist/
+frontend-react/node_modules/
+frontend-react/dist/
 build/
 coverage/
 *.tsbuildinfo
